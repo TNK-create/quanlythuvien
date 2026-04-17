@@ -1,0 +1,147 @@
+// ================= BACKEND =================
+// File: backend/server.js
+
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+mongoose.connect("mongodb://127.0.0.1:27017/library_db")
+  .then(()=>console.log("MongoDB connected"));
+
+const Book = require("./models/Book");
+
+// GET all books
+app.get("/api/books", async (req, res) => {
+  const books = await Book.find();
+  res.json(books);
+});
+
+// ADD book
+app.post("/api/books", async (req, res) => {
+  const book = new Book(req.body);
+  await book.save();
+  res.json(book);
+});
+
+// DELETE book
+app.delete("/api/books/:id", async (req, res) => {
+  await Book.findByIdAndDelete(req.params.id);
+  res.json({ message: "Deleted" });
+});
+
+app.listen(3000, () => console.log("Server running on port 3000"));
+
+
+// File: backend/models/Book.js
+const mongoose = require("mongoose");
+
+const BookSchema = new mongoose.Schema({
+  title: String,
+  author: String,
+  quantity: Number,
+});
+
+module.exports = mongoose.model("Book", BookSchema);
+
+
+// ================= FRONTEND =================
+// File: frontend/index.html
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Library Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>📚 Library Management</h1>
+
+<div>
+  <input id="title" placeholder="Book title">
+  <input id="author" placeholder="Author">
+  <input id="quantity" type="number" placeholder="Quantity">
+  <button onclick="addBook()">Add Book</button>
+</div>
+
+<div id="book-list"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
+
+// File: frontend/style.css
+body {
+  font-family: Arial;
+  background: #f4f4f4;
+  text-align: center;
+}
+
+input {
+  margin: 5px;
+  padding: 8px;
+}
+
+button {
+  padding: 8px 12px;
+  background: blue;
+  color: white;
+  border: none;
+}
+
+.book {
+  background: white;
+  margin: 10px auto;
+  padding: 10px;
+  width: 300px;
+  border-radius: 8px;
+}
+
+
+// File: frontend/app.js
+const API = "http://localhost:3000/api/books";
+
+function loadBooks() {
+  fetch(API)
+    .then(res => res.json())
+    .then(data => {
+      const list = document.getElementById("book-list");
+      list.innerHTML = "";
+
+      data.forEach(book => {
+        const div = document.createElement("div");
+        div.className = "book";
+        div.innerHTML = `
+          <h3>${book.title}</h3>
+          <p>${book.author}</p>
+          <p>Qty: ${book.quantity}</p>
+          <button onclick="deleteBook('${book._id}')">Delete</button>
+        `;
+        list.appendChild(div);
+      });
+    });
+}
+
+function addBook() {
+  const title = document.getElementById("title").value;
+  const author = document.getElementById("author").value;
+  const quantity = document.getElementById("quantity").value;
+
+  fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, author, quantity })
+  }).then(() => loadBooks());
+}
+
+function deleteBook(id) {
+  fetch(API + "/" + id, { method: "DELETE" })
+    .then(() => loadBooks());
+}
+
+loadBooks();
